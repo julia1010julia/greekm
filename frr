@@ -1,0 +1,256 @@
+-- 1️⃣ Создание базы данных
+-- ========================================
+CREATE DATABASE IF NOT EXISTS greek_mythology;
+USE greek_mythology;
+
+-- ========================================
+-- 2️⃣ Таблицы
+-- ========================================
+
+-- Таблица Локаций
+CREATE TABLE Locations (
+    location_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT
+);
+
+-- Таблица Мифов
+CREATE TABLE Myths (
+    myth_id INT PRIMARY KEY AUTO_INCREMENT,
+    myth_name VARCHAR(255) NOT NULL UNIQUE,
+    summary TEXT,
+    description TEXT,
+    origin_location_id INT,
+    date_written DATE,
+    FOREIGN KEY (origin_location_id) REFERENCES Locations(location_id)
+);
+
+-- Таблица Богов
+CREATE TABLE Gods (
+    god_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    role VARCHAR(255) NOT NULL,
+    domain VARCHAR(255)
+);
+
+-- Таблица Героев
+CREATE TABLE Heroes (
+    hero_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT
+);
+
+-- Таблица Существ
+CREATE TABLE Creatures (
+    creature_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT
+);
+
+-- Таблица Артефактов
+CREATE TABLE Artifacts (
+    artifact_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT
+);
+
+-- ========================================
+-- 3️⃣ Связи многие-ко-многим
+-- ========================================
+
+CREATE TABLE MythGods (
+    myth_id INT,
+    god_id INT,
+    PRIMARY KEY (myth_id, god_id),
+    FOREIGN KEY (myth_id) REFERENCES Myths(myth_id),
+    FOREIGN KEY (god_id) REFERENCES Gods(god_id)
+);
+
+CREATE TABLE MythHeroes (
+    myth_id INT,
+    hero_id INT,
+    PRIMARY KEY (myth_id, hero_id),
+    FOREIGN KEY (myth_id) REFERENCES Myths(myth_id),
+    FOREIGN KEY (hero_id) REFERENCES Heroes(hero_id)
+);
+
+CREATE TABLE MythCreatures (
+    myth_id INT,
+    creature_id INT,
+    PRIMARY KEY (myth_id, creature_id),
+    FOREIGN KEY (myth_id) REFERENCES Myths(myth_id),
+    FOREIGN KEY (creature_id) REFERENCES Creatures(creature_id)
+);
+
+CREATE TABLE ArtifactOwners (
+    artifact_id INT,
+    hero_id INT NULL,
+    god_id INT NULL,
+    PRIMARY KEY (artifact_id, hero_id, god_id),
+    FOREIGN KEY (artifact_id) REFERENCES Artifacts(artifact_id),
+    FOREIGN KEY (hero_id) REFERENCES Heroes(hero_id),
+    FOREIGN KEY (god_id) REFERENCES Gods(god_id)
+);
+
+-- ========================================
+-- 4️⃣ Функция проверки героя
+-- ========================================
+DELIMITER //
+CREATE FUNCTION validate_hero_existence(hero_name VARCHAR(255)) RETURNS BOOLEAN
+READS SQL DATA
+DETERMINISTIC
+BEGIN
+    DECLARE hero_count INT;
+    SELECT COUNT(*) INTO hero_count FROM Heroes WHERE name = hero_name;
+    RETURN hero_count > 0;
+END //
+DELIMITER ;
+
+-- ========================================
+-- 5️⃣ Триггер: автоматическая привязка героя
+-- ========================================
+DELIMITER //
+CREATE TRIGGER after_hero_insert
+AFTER INSERT ON Heroes
+FOR EACH ROW
+BEGIN
+    DECLARE myth_exists INT;
+    SELECT COUNT(*) INTO myth_exists FROM Myths WHERE myth_id = 1;
+    
+    IF myth_exists > 0 THEN
+        IF NEW.name LIKE '%Achilles%' OR NEW.name LIKE '%Odysseus%' THEN
+            INSERT IGNORE INTO MythHeroes (myth_id, hero_id) VALUES (1, NEW.hero_id);
+        END IF;
+    END IF;
+END //
+DELIMITER ;
+
+-- ========================================
+-- 6️⃣ Заполнение таблиц
+-- ========================================
+
+-- Локации
+INSERT IGNORE INTO Locations (name, description) VALUES
+('Troy', 'Ancient city, center of the Trojan War.'),
+('Ithaca', 'Island, homeland of Odysseus.'),
+('Argo', 'Ship on which Jason and the Argonauts went for the Golden Fleece.'),
+('Mycenae', 'City associated with the exploits of Hercules.'),
+('Crete', 'Island with the Minotaur labyrinth.')
+('Aeolia', 'Island of Aeolus, god of winds.'),
+('Delphi', 'Sacred city with the Oracle of Apollo.'),
+('Corinth', 'City with many myths and heroes.'),
+('Lemnos', 'Island where the Argonauts arrived.'),
+('Thebes', 'City with myths of Oedipus and Dionysus.'),
+('Sicily', 'Island associated with cyclops and Odysseus.'),
+('Olympus', 'Mountain of the gods.'),
+('Libyan Sea', 'Place of sea adventures of heroes.');
+
+-- Мифы (с кратким содержанием)
+INSERT IGNORE INTO Myths (myth_name, summary, description, origin_location_id, date_written) VALUES
+('Trojan War', 'Greek heroes fight Troy because of the kidnapped Helen.',
+ 'War between Greeks and Trojans, including exploits of Achilles, Diomedes and Ajax.', 1, '1200-01-01'),
+('Odyssey', 'Odysseus returns home after the Trojan War.',
+ 'Adventures of Odysseus on the way to Ithaca, encounters with monsters and gods.', 2, '800-01-01'),
+('Argonauts', 'Jason and crew search for the Golden Fleece.',
+ 'Journey of Jason and the Argonauts on the ship "Argo" for the Golden Fleece.', 3, '900-01-01'),
+('Hercules and Twelve Labors', 'Hercules performs twelve labors.',
+ 'Story of the great exploits of Hercules, including the Nemean Lion and fire-breathing bulls.', 4, '1100-01-01'),
+('Perseus and Medusa', 'Perseus kills Medusa and saves Andromeda.',
+ 'Myth of Perseus who with the help of gods defeats the Gorgon Medusa.', 5, '800-01-01'),
+('Hades and Persephone', 'Persephone is kidnapped by Hades and becomes queen of the underworld.',
+ 'Story of love and abduction of Persephone, who divides time between underworld and earth.', 12, '700-01-01'),
+('Zeus and His Children', 'Birth and deeds of Zeus children.',
+ 'Series of myths about Zeus children: Hercules, Athena, Dionysus, etc.', 12, '500-01-01'),
+('Minotaur', 'Minotaur lives in the labyrinth on Crete.',
+ 'Monster with human body and bull head, imprisoned in the labyrinth.', 5, '1000-01-01'),
+('Cyclops and Odysseus', 'Odysseus meets cyclops on Sicily.',
+ 'How Odysseus and his companions ended up with cyclops and found their way to freedom.', 11, '800-01-01'),
+('Theseus and Ariadne', 'Theseus defeats the Minotaur.',
+ 'Theseus with the help of Ariadne thread passes the labyrinth and kills the Minotaur.', 5, '1000-01-01'),
+('Oedipus', 'Tragedy of Oedipus in Thebes.',
+ 'Oedipus accidentally kills his father and marries his mother, fulfilling the curse of Thebes.', 10, '900-01-01'),
+('Dionysus and Bacchanalia', 'Dionysus brings fun and chaos to Thebes.',
+ 'God Dionysus spreads the cult of wine and ecstatic celebrations.', 10, '700-01-01'),
+('Jason and Hypsipyle', 'Jason saves Hypsipyle on Lemnos.',
+ 'Story of saving princess Hypsipyle by Jason during the Argonauts campaign.', 9, '850-01-01');
+
+-- Боги
+INSERT IGNORE INTO Gods (name, role, domain) VALUES
+('Zeus', 'Supreme god', 'Sky, lightning, justice'),
+('Hera', 'Wife of Zeus', 'Marriage, family'),
+('Athena', 'Goddess of wisdom', 'Wisdom, strategies'),
+('Apollo', 'God of sun', 'Music, prophecies'),
+('Artemis', 'Goddess of hunt', 'Hunt, animals'),
+('Poseidon', 'God of seas', 'Seas, earthquakes'),
+('Hades', 'God of underworld', 'Underworld, dead'),
+('Dionysus', 'God of wine', 'Wine, fun'),
+('Hephaestus', 'God of blacksmithing', 'Blacksmith craft');
+
+-- Герои
+INSERT IGNORE INTO Heroes (name, description) VALUES
+('Achilles', 'Greek hero of Trojan War, vulnerable in heel.'),
+('Odysseus', 'King of Ithaca, cunning hero.'),
+('Hercules', 'Hero with twelve labors.'),
+('Jason', 'Leader of Argonauts.'),
+('Perseus', 'Killed Medusa and saved Andromeda.'),
+('Theseus', 'Defeated Minotaur.'),
+('Diomedes', 'Hero of Trojan War.'),
+('Ajax', 'Warrior of Trojan War.'),
+('Oedipus', 'Tragic hero of Thebes.'),
+('Hypsipyle', 'Princess of Lemnos, saved by Jason.');
+
+-- Существа
+INSERT IGNORE INTO Creatures (name, description) VALUES
+('Centaur', 'Creature with horse body and human.'),
+('Medusa', 'Gorgon whose gaze turns to stone.'),
+('Minotaur', 'Monster with human body and bull head.'),
+('Cyclops', 'One-eyed giants.'),
+('Siren', 'Creatures with beautiful voice, lure sailors.');
+-- Артефакты
+INSERT IGNORE INTO Artifacts (name, description) VALUES
+('Shield of Achilles', 'Invincible shield created by Hephaestus.'),
+('Sword of Perseus', 'For killing Medusa, gifted by Athena.'),
+('Thread of Ariadne', 'Helped Theseus exit the labyrinth.'),
+('Golden Fleece', 'Goal of Jason and Argonauts journey.');
+
+-- Связи MythGods
+INSERT IGNORE INTO MythGods (myth_id, god_id) VALUES
+(1, 1), (1, 2), (1, 3),
+(2, 3), (2, 4),
+(3, 6), (3, 9),
+(4, 1),
+(5, 3), (5, 4),
+(6, 7),
+(7, 1), (7, 2), (7, 3),
+(8, 6),
+(9, 6),
+(10, 3),
+(11, 1),
+(12, 8),
+(13, 6);
+
+-- Связи MythHeroes
+INSERT IGNORE INTO MythHeroes (myth_id, hero_id) VALUES
+(1, 1), (1, 7), (1, 8),
+(2, 2),
+(3, 4), (3, 10),
+(4, 3),
+(5, 5),
+(10, 6),
+(11, 9),
+(13, 4);
+
+-- Связи MythCreatures
+INSERT IGNORE INTO MythCreatures (myth_id, creature_id) VALUES
+(1, 1),
+(5, 2),
+(8, 3),
+(9, 4),
+(2, 5);
+
+-- Связи ArtifactOwners
+INSERT IGNORE INTO ArtifactOwners (artifact_id, hero_id, god_id) VALUES
+(1, 1, 9),
+(2, 5, 3),
+(3, 6, NULL),
+(4, 4, NULL);
